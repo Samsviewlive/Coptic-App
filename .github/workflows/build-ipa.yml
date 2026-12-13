@@ -3,6 +3,8 @@ name: Build Unsigned IPA
 on:
   push:
     branches: [ main ]
+    paths-ignore:
+      - 'README.md'
   workflow_dispatch:
 
 jobs:
@@ -18,26 +20,136 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Prepare web files and Capacitor
+      - name: Prepare web files, assets, and Capacitor
         run: |
-          mkdir -p www
+          mkdir -p www assets
           cp *.html *.css *.js www/ 2>/dev/null || true
+          if [ -f icon.png ]; then cp icon.png assets/icon.png; fi
           npm init -y
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/ios@6
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/ios@6 @capacitor/assets
           npx cap init "Coptic App" "com.coptic.app" --web-dir=www
           npx cap add ios
+          if [ -f assets/icon.png ]; then npx capacitor-assets generate --ios; fi
+
+      - name: Add SwiftUI Coptic Date Widget Extension
+        run: |
+          brew install xcodegen
+          mkdir -p ios/CopticWidget
+          cat << 'EOF' > ios/CopticWidget/CopticWidget.swift
+          import WidgetKit
+          import SwiftUI
+
+          struct CopticEntry: TimelineEntry {
+              let date: Date
+              let copticDate: String
+          }
+
+          struct Provider: TimelineProvider {
+              func placeholder(in context: Context) -> CopticEntry {
+                  CopticEntry(date: Date(), copticDate: "1 Tout")
+              }
+              func getSnapshot(in context: Context, completion: @escaping (CopticEntry) -> ()) {
+                  completion(CopticEntry(date: Date(), copticDate: formatCopticDate(Date())))
+              }
+              func getTimeline(in context: Context, completion: @escaping (Timeline<CopticEntry>) -> ()) {
+                  let now = Date()
+                  let entry = CopticEntry(date: now, copticDate: formatCopticDate(now))
+                  let nextMidnight = Calendar.current.startOfDay(for: Calendar.current.date(byAdding: .day, value: 1, to: now)!)
+                  completion(Timeline(entries: [entry], policy: .after(nextMidnight)))
+              }
+              func formatCopticDate(_ date: Date) -> String {
+                  let coptic = Calendar(identifier: .coptic)
+                  let months = ["Tout", "Baba", "Hator", "Kiahk", "Toba", "Amshir", "Baramhat", "Baramouda", "Bashans", "Paona", "Epep", "Mesra", "Nasie"]
+                  let m = coptic.component(.month, from: date)
+                  let d = coptic.component(.day, from: date)
+                  let y = coptic.component(.year, from: date)
+                  let name = (m >= 1 && m <= months.count) ? months[m - 1] : ""
+                  return "\(d) \(name) \(y)"
+              }
+          }
+
+          struct CopticWidgetEntryView: View {
+              var entry: Provider.Entry
+              var body: some View {
+                  VStack(spacing: 6) {
+                      Text("Coptic Date")
+                          .font(.caption)
+                          .foregroundStyle(.secondary)
+                      Text(entry.copticDate)
+                          .font(.headline)
+                          .multilineTextAlignment(.center)
+                  }
+                  .containerBackground(.fill.tertiary, for: .widget)
+              }
+          }
+
+          @main
+          struct CopticWidget: Widget {
+              let kind: String = "CopticWidget"
+              var body: some WidgetConfiguration {
+                  StaticConfiguration(kind: kind, provider: Provider()) { entry in
+                      CopticWidgetEntryView(entry: entry)
+                  }
+                  .configurationDisplayName("Coptic Calendar")
+                  .description("Displays today's Coptic date.")
+                  .supportedFamilies([.systemSmall, .systemMedium])
+              }
+          }
+          EOF
+
+          cat << 'EOF' > ios/CopticWidget/Info.plist
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://apple.com">
+          <plist version="1.0">
+          <dict>
+              <key>NSExtension</key>
+              <dict>
+                  <key>NSExtensionPointIdentifier</key>
+                  <string>com.apple.widgetkit-extension</string>
+              </dict>
+          </dict>
+          </plist>
+          EOF
+
+          cat << 'EOF' > ios/App/project.yml
+          name: App
+          options:
+            bundleIdPrefix: com.coptic
+          targets:
+            App:
+              type: application
+              platform: iOS
+              deploymentTarget: "17.0"
+              sources: [App]
+              settings:
+                PRODUCT_BUNDLE_IDENTIFIER: com.coptic.app
+                INFOPLIST_FILE: App/Info.plist
+              dependencies:
+                - target: CopticWidget
+            CopticWidget:
+              type: app-extension
+              platform: iOS
+              deploymentTarget: "17.0"
+              sources: [../CopticWidget]
+              settings:
+                PRODUCT_BUNDLE_IDENTIFIER: com.coptic.app.widget
+                INFOPLIST_FILE: ../CopticWidget/Info.plist
+          EOF
+
+          cd ios/App
+          xcodegen generate
+          pod install
 
       - name: Build unsigned xcarchive
         run: |
           cd ios/App
-          pod install
           xcodebuild -workspace App.xcworkspace \
             -scheme App \
             -configuration Release \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -archivePath $PWD/build/App.xcarchive \
-            IPHONEOS_DEPLOYMENT_TARGET=14.0 \
+            IPHONEOS_DEPLOYMENT_TARGET=17.0 \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
@@ -54,3 +166,4 @@ jobs:
         with:
           name: Coptic-App-IPA
           path: Coptic-App.ipa
+
