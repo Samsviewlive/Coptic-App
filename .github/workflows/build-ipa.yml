@@ -31,11 +31,10 @@ jobs:
           npx cap add ios
           if [ -f assets/icon.png ]; then npx capacitor-assets generate --ios; fi
 
-      - name: Add SwiftUI Coptic Date Widget Extension
+      - name: Add Liquid Glass Coptic Widget Extension
         run: |
-          brew install xcodegen
-          mkdir -p ios/CopticWidget
-          cat << 'EOF' > ios/CopticWidget/CopticWidget.swift
+          mkdir -p ios/App/CopticWidget
+          cat << 'EOF' > ios/App/CopticWidget/CopticWidget.swift
           import WidgetKit
           import SwiftUI
 
@@ -79,7 +78,7 @@ jobs:
                           .font(.headline)
                           .multilineTextAlignment(.center)
                   }
-                  .containerBackground(.fill.tertiary, for: .widget)
+                  .containerBackground(.ultraThinMaterial, for: .widget)
               }
           }
 
@@ -97,11 +96,29 @@ jobs:
           }
           EOF
 
-          cat << 'EOF' > ios/CopticWidget/Info.plist
+          cat << 'EOF' > ios/App/CopticWidget/Info.plist
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://apple.com">
           <plist version="1.0">
           <dict>
+              <key>CFBundleDevelopmentRegion</key>
+              <string>$(DEVELOPMENT_LANGUAGE)</string>
+              <key>CFBundleDisplayName</key>
+              <string>Coptic Calendar</string>
+              <key>CFBundleExecutable</key>
+              <string>$(EXECUTABLE_NAME)</string>
+              <key>CFBundleIdentifier</key>
+              <string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+              <key>CFBundleInfoDictionaryVersion</key>
+              <string>6.0</string>
+              <key>CFBundleName</key>
+              <string>$(PRODUCT_NAME)</string>
+              <key>CFBundlePackageType</key>
+              <string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
+              <key>CFBundleShortVersionString</key>
+              <string>1.0</string>
+              <key>CFBundleVersion</key>
+              <string>1</string>
               <key>NSExtension</key>
               <dict>
                   <key>NSExtensionPointIdentifier</key>
@@ -111,33 +128,36 @@ jobs:
           </plist>
           EOF
 
-          cat << 'EOF' > ios/App/project.yml
-          name: App
-          options:
-            bundleIdPrefix: com.coptic
-          targets:
-            App:
-              type: application
-              platform: iOS
-              deploymentTarget: "17.0"
-              sources: [App]
-              settings:
-                PRODUCT_BUNDLE_IDENTIFIER: com.coptic.app
-                INFOPLIST_FILE: App/Info.plist
-              dependencies:
-                - target: CopticWidget
-            CopticWidget:
-              type: app-extension
-              platform: iOS
-              deploymentTarget: "17.0"
-              sources: [../CopticWidget]
-              settings:
-                PRODUCT_BUNDLE_IDENTIFIER: com.coptic.app.widget
-                INFOPLIST_FILE: ../CopticWidget/Info.plist
+          cat << 'EOF' > add_widget.rb
+          require 'xcodeproj'
+          project_path = 'ios/App/App.xcodeproj'
+          project = Xcodeproj::Project.open(project_path)
+          app_target = project.targets.find { |t| t.name == 'App' }
+
+          widget_target = project.new_target(:app_extension, 'CopticWidget', :ios, '17.0')
+          widget_group = project.main_group.new_group('CopticWidget', 'CopticWidget')
+          swift_file = widget_group.new_file('CopticWidget.swift')
+          widget_group.new_file('Info.plist')
+          widget_target.add_file_references([swift_file])
+
+          widget_target.build_configurations.each do |config|
+            config.build_settings['PRODUCT_BUNDLE_IDENTIFIER'] = 'com.coptic.app.widget'
+            config.build_settings['INFOPLIST_FILE'] = 'CopticWidget/Info.plist'
+            config.build_settings['SWIFT_VERSION'] = '5.0'
+            config.build_settings['GENERATE_INFOPLIST_FILE'] = 'NO'
+          end
+
+          app_target.add_dependency(widget_target)
+          embed_phase = app_target.new_copy_files_build_phase('Embed Foundation Extensions')
+          embed_phase.dst_subfolder_spec = '13'
+          build_file = embed_phase.add_file_reference(widget_target.product_reference)
+          build_file.settings = { 'ATTRIBUTES' => ['RemoveHeadersOnCopy'] }
+
+          project.save
           EOF
 
+          ruby add_widget.rb
           cd ios/App
-          xcodegen generate
           pod install
 
       - name: Build unsigned xcarchive
@@ -166,4 +186,5 @@ jobs:
         with:
           name: Coptic-App-IPA
           path: Coptic-App.ipa
+
 
