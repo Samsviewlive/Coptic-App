@@ -16,14 +16,14 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Prepare web files and Capacitor
         run: |
           mkdir -p www
           cp *.html *.css *.js www/ 2>/dev/null || true
           npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/ios
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/ios@6
           npx cap init "Coptic App" "com.coptic.app" --web-dir=www
           npx cap add ios
 
@@ -51,3 +51,4 @@ jobs:
         with:
           name: Coptic-App-IPA
           path: Coptic-App.ipa
+
