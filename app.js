@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-const MONTHS = ["Thout","Paopi","Hathor","Koiak","Tobi","Meshir","Paremhat","Paremoude","Pashons","Paoni","Epip","Mesori","Nasie"];
+const MONTHS = ["Thout","Paopi","Hathor","Kiahk","Tobi","Meshir","Paremhat","Paremoude","Pashons","Paoni","Epip","Mesori","Nasie"];
 // Spellings the data file may use for each month. Edit if your synaxarium_coptic.json differs.
 const ALIASES = [["Tout","Thout","Tut"],["Baba","Paopi","Babah"],["Hatour","Hathor","Hator","Hatur"],["Kiahk","Koiak","Kyahk"],["Toba","Tobi","Tubah"],["Amshir","Meshir"],["Baramhat","Paremhat"],["Baramouda","Paremoude","Baramoudah","Baramundah"],["Bashans","Pashons","Pachans"],["Paona","Paoni","Baouna"],["Epep","Epip","Abib","Apip"],["Mesra","Mesori","Misra"],["Nasie","Nasi","Nesi"]];
 const GM = ["January","February","March","April","May","June","July","August","September","October","November","December"];
@@ -25,7 +25,7 @@ function getFast(d, c) {
 }
 
 let DATA = {};
-fetch("synaxarium_coptic.json").then(r => r.json()).then(d => { DATA = d; renderDetail(); renderSyn(); }).catch(() => {});
+fetch("synaxarium_coptic.json").then(r => r.json()).then(d => { DATA = d; renderDetail(); }).catch(() => {});
 function entryFor(c) {
   for (const a of ALIASES[c.month]) { const e = DATA[c.day + " " + a]; if (e) return e; }
   return null;
@@ -55,45 +55,90 @@ function renderDetail() {
   if (f) h += "<p class='tag feast'>Feast: " + f + "</p>";
   if (fast) h += "<p class='tag fast'>Fast: " + fast + "</p>";
   if (e && e.feasts && e.feasts.length) h += "<h3>Commemorated today</h3><ul>" + e.feasts.map(x => "<li>" + x + "</li>").join("") + "</ul>";
-  h += "<button id='openSyn'>Read the Synaxarion</button>";
   $("detail").innerHTML = h;
-  $("openSyn").onclick = () => showPage("page-synaxarion");
 }
 
-let lang = "en", words = [];
-function renderSyn() {
-  const c = toCoptic(sel), a = (window.AUDIO || {})[c.month + "-" + c.day], e = entryFor(c), box = $("synText"), au = $("audio");
-  $("synTitle").textContent = fmt(sel);
+let lang = "en", words = [], hymn = null;
+let sec = null, lastK = -1;
+function renderHymns() {
+  $("sectionList").innerHTML = (window.HYMN_SECTIONS || []).map((s, i) =>
+    "<button class='secCard' data-i='" + i + "'><img src='" + s.logo + "' alt=''><span>" + esc(s.title) + "</span></button>").join("");
+}
+function buildWords(list) {
+  const box = $("synText"), au = $("audio");
+  lastK = -1;
+  return list.map(w => {
+    const s = document.createElement("span"); s.className = "w"; s.textContent = w[0] + " ";
+    s.onclick = () => { au.currentTime = w[1]; au.play(); };
+    box.appendChild(s); return { t: w[1], el: s };
+  });
+}
+function renderHymn() {
+  const box = $("synText"), au = $("audio"), a = hymn && hymn[lang];
+  const only = hymn && hymn.src;
+  document.querySelector("#hymnView .langs").style.display = only ? "none" : "flex";
+  if (only) {
+    box.innerHTML = ""; words = []; box.dir = "ltr"; box.className = "en";
+    au.style.display = "block"; au.src = hymn.src;
+    const list = (window.HYMN_WORDS || {})[hymn.src];
+    if (list && list.length) words = buildWords(list);
+    else box.innerHTML = "<p class='muted'>The words for this hymn have not been added yet.</p>";
+    return;
+  }
   box.innerHTML = ""; words = []; box.dir = lang === "ar" ? "rtl" : "ltr"; box.className = lang;
-  if (a && a[lang]) {
-    au.style.display = "block"; au.src = a[lang].src;
-    words = a[lang].words.map(w => {
+  if (a) {
+    au.style.display = "block"; au.src = a.src;
+    words = a.words.map(w => {
       const s = document.createElement("span"); s.className = "w"; s.textContent = w[0] + " ";
       s.onclick = () => { au.currentTime = w[1]; au.play(); };
       box.appendChild(s); return { t: w[1], el: s };
     });
   } else {
     au.removeAttribute("src"); au.style.display = "none";
-    if (lang === "en" && e) box.innerHTML = e.description;
-    else box.textContent = "No entry for this language yet.";
+    box.textContent = "No text for this language yet.";
   }
 }
+$("sectionList").onclick = e => {
+  const b = e.target.closest(".secCard");
+  if (!b) return;
+  sec = window.HYMN_SECTIONS[+b.dataset.i]; $("secTitle").textContent = sec.title;
+  $("hymnItems").innerHTML = sec.hymns.length
+    ? sec.hymns.map((h, i) => "<button class='hymnBtn' data-i='" + i + "'>" + esc(h.title) + "</button>").join("")
+    : "<p class='muted'>No hymns added yet. Add them in hymns-data.js.</p>";
+  $("sectionList").hidden = true; $("hymnList").hidden = false;
+};
+$("secBack").onclick = () => { $("hymnList").hidden = true; $("sectionList").hidden = false; };
+$("hymnItems").onclick = e => {
+  const i = e.target.dataset.i;
+  if (i === undefined) return;
+  hymn = sec.hymns[+i]; $("hymnTitle").textContent = hymn.title;
+  $("hymnList").hidden = true; $("hymnView").hidden = false; renderHymn();
+};
+$("hymnBack").onclick = () => { $("audio").pause(); $("hymnView").hidden = true; $("hymnList").hidden = false; };
+$("audio").onerror = () => {
+  $("synText").textContent = "Could not load " + ($("audio").getAttribute("src") || "the audio file") + ". Check that the file is in the audio folder next to index.html.";
+};
 $("audio").ontimeupdate = () => {
   const t = $("audio").currentTime; let k = -1;
   words.forEach((w, i) => { if (w.t <= t) k = i; });
   words.forEach((w, i) => w.el.classList.toggle("cur", i === k));
+  if (k !== lastK) { lastK = k; if (k >= 0) words[k].el.scrollIntoView({ block: "center", behavior: "smooth" }); }
 };
-$("langEn").onclick = () => { lang = "en"; $("langEn").classList.add("on"); $("langAr").classList.remove("on"); renderSyn(); };
-$("langAr").onclick = () => { lang = "ar"; $("langAr").classList.add("on"); $("langEn").classList.remove("on"); renderSyn(); };
+$("langEn").onclick = () => { lang = "en"; $("langEn").classList.add("on"); $("langAr").classList.remove("on"); renderHymn(); };
+$("langAr").onclick = () => { lang = "ar"; $("langAr").classList.add("on"); $("langEn").classList.remove("on"); renderHymn(); };
 
 function showPage(id) {
   document.querySelectorAll(".page").forEach(p => p.classList.toggle("active", p.id === id));
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.page === id));
-  if (id === "page-synaxarion") renderSyn();
 }
 document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => showPage(b.dataset.page));
 
 const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+// Kinds of service shown when the event type is "Service". Add more names here.
+const SERVICE_TYPES = ["Liturgy", "Other service"];
+$("evService").innerHTML = SERVICE_TYPES.map(s => "<option>" + s + "</option>").join("");
+const syncService = () => { $("evService").style.display = $("evType").value === "Service" ? "" : "none"; };
+$("evType").onchange = syncService; syncService();
 let events = []; try { events = JSON.parse(localStorage.getItem("events") || "[]"); } catch (e) {}
 function renderEv() {
   events.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
@@ -101,7 +146,7 @@ function renderEv() {
 }
 $("evAdd").onclick = () => {
   if (!$("evDate").value) return;
-  events.push({ type: $("evType").value, date: $("evDate").value, time: $("evTime").value, note: $("evNote").value });
+  events.push({ type: $("evType").value === "Service" ? "Service: " + $("evService").value : $("evType").value, date: $("evDate").value, time: $("evTime").value, note: $("evNote").value });
   try { localStorage.setItem("events", JSON.stringify(events)); } catch (e) {}
   $("evNote").value = ""; renderEv();
 };
@@ -113,4 +158,26 @@ $("prev").onclick = () => { if (--vm < 0) { vm = 11; vy--; } renderGrid(); };
 $("next").onclick = () => { if (++vm > 11) { vm = 0; vy++; } renderGrid(); };
 setInterval(() => { const n = new Date(); if (!same(n, today)) { today = n; renderToday(); renderGrid(); } }, 60000);
 
-renderToday(); renderGrid(); renderDetail(); renderEv(); renderSyn();
+renderToday(); renderGrid(); renderDetail(); renderEv(); renderHymns();
+
+// Customization: appearance, text size and banner color are saved on the device.
+let prefs = { theme: "auto", size: "medium", color: "blue" };
+try { Object.assign(prefs, JSON.parse(localStorage.getItem("prefs") || "{}")); } catch (e) {}
+const OPTS = [["optTheme", "theme"], ["optSize", "size"], ["optColor", "color"]];
+function applyPrefs() {
+  const r = document.documentElement;
+  if (prefs.theme === "auto") r.removeAttribute("data-theme"); else r.dataset.theme = prefs.theme;
+  r.dataset.size = prefs.size; r.dataset.accent = prefs.color;
+  OPTS.forEach(([id, k]) => $(id).querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === prefs[k])));
+}
+OPTS.forEach(([id, k]) => $(id).onclick = e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  prefs[k] = b.dataset.v;
+  try { localStorage.setItem("prefs", JSON.stringify(prefs)); } catch (x) {}
+  applyPrefs();
+});
+$("gear").onclick = () => { $("settings").hidden = false; };
+$("setClose").onclick = () => { $("settings").hidden = true; };
+$("settings").onclick = e => { if (e.target === $("settings")) $("settings").hidden = true; };
+applyPrefs();

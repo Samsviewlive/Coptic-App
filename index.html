@@ -7,10 +7,14 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<header id="top">
+  <img id="cross" src="images/cross.png" alt="Coptic cross">
+  <div id="copticToday"></div>
+  <div id="gregToday"></div>
+  <button id="gear" aria-label="Customize"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
+</header>
 <main>
   <section class="page active" id="page-calendar">
-    <div id="copticToday"></div>
-    <div id="gregToday"></div>
     <div class="nav"><button id="prev" aria-label="Previous month">&lsaquo;</button><strong id="monthTitle"></strong><button id="next" aria-label="Next month">&rsaquo;</button></div>
     <div class="grid" id="grid"></div>
     <div id="detail"></div>
@@ -20,6 +24,7 @@
     <h2>Schedule</h2>
     <div class="card form">
       <select id="evType"><option>Service</option><option>Baptism</option><option>Wedding</option><option>Confession</option><option>Other</option></select>
+      <select id="evService"></select>
       <input type="date" id="evDate">
       <input type="time" id="evTime">
       <input type="text" id="evNote" placeholder="Note">
@@ -28,27 +33,50 @@
     <ul id="evList"></ul>
   </section>
 
-  <section class="page" id="page-synaxarion">
-    <h2 id="synTitle">Synaxarion</h2>
-    <div class="langs"><button id="langEn" class="on">English</button><button id="langAr">العربية</button></div>
-    <audio id="audio" controls></audio>
-    <div id="synText"></div>
-  </section>
-
-  <section class="page" id="page-prayers">
-    <h2>Prayers</h2>
-    <p class="muted">Add prayer and service texts here.</p>
+  <section class="page" id="page-hymns">
+    <h2>Hymns</h2>
+    <div id="sectionList"></div>
+    <div id="hymnList" hidden>
+      <button id="secBack">Back to sections</button>
+      <h3 id="secTitle"></h3>
+      <div id="hymnItems"></div>
+    </div>
+    <div id="hymnView" hidden>
+      <button id="hymnBack">Back to hymns</button>
+      <h3 id="hymnTitle"></h3>
+      <div class="langs"><button id="langEn" class="on">English</button><button id="langAr">العربية</button></div>
+      <audio id="audio" controls></audio>
+      <div id="synText"></div>
+    </div>
   </section>
 </main>
 
 <nav id="tabs">
-  <button data-page="page-calendar" class="active">Calendar</button>
-  <button data-page="page-schedule">Schedule</button>
-  <button data-page="page-synaxarion">Synaxarion</button>
-  <button data-page="page-prayers">Prayers</button>
+  <button data-page="page-calendar" class="active"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Calendar</span></button>
+  <button data-page="page-schedule"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Schedule</span></button>
+  <button data-page="page-hymns"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span>Hymns</span></button>
 </nav>
 
-<script src="audio-data.js"></script>
+<div id="settings" hidden>
+  <div class="sheet">
+    <h2>Customize</h2>
+    <label>Appearance</label>
+    <div class="seg" id="optTheme"><button data-v="auto">Auto</button><button data-v="light">Light</button><button data-v="dark">Dark</button></div>
+    <label>Text size</label>
+    <div class="seg" id="optSize"><button data-v="small">Small</button><button data-v="medium">Medium</button><button data-v="large">Large</button></div>
+    <label>Banner color</label>
+    <div class="seg" id="optColor">
+      <button data-v="blue" style="background:#1b2d5c" aria-label="Blue"></button>
+      <button data-v="red" style="background:#6e1a28" aria-label="Red"></button>
+      <button data-v="green" style="background:#1d4a3a" aria-label="Green"></button>
+      <button data-v="purple" style="background:#43285f" aria-label="Purple"></button>
+    </div>
+    <button id="setClose">Done</button>
+  </div>
+</div>
+
+<script src="hymns-data.js"></script>
+<script src="hymn-words.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
