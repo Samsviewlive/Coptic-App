@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Coptic Calendar</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section class="page active" id="page-calendar">
+    <div id="copticToday"></div>
+    <div id="gregToday"></div>
+    <div class="nav"><button id="prev" aria-label="Previous month">&lsaquo;</button><strong id="monthTitle"></strong><button id="next" aria-label="Next month">&rsaquo;</button></div>
+    <div class="grid" id="grid"></div>
+    <div id="detail"></div>
+  </section>
+
+  <section class="page" id="page-schedule">
+    <h2>Schedule</h2>
+    <div class="card form">
+      <select id="evType"><option>Service</option><option>Baptism</option><option>Wedding</option><option>Confession</option><option>Other</option></select>
+      <input type="date" id="evDate">
+      <input type="time" id="evTime">
+      <input type="text" id="evNote" placeholder="Note">
+      <button id="evAdd">Add event</button>
+    </div>
+    <ul id="evList"></ul>
+  </section>
+
+  <section class="page" id="page-synaxarion">
+    <h2 id="synTitle">Synaxarion</h2>
+    <div class="langs"><button id="langEn" class="on">English</button><button id="langAr">العربية</button></div>
+    <audio id="audio" controls></audio>
+    <div id="synText"></div>
+  </section>
+
+  <section class="page" id="page-prayers">
+    <h2>Prayers</h2>
+    <p class="muted">Add prayer and service texts here.</p>
+  </section>
+</main>
+
+<nav id="tabs">
+  <button data-page="page-calendar" class="active">Calendar</button>
+  <button data-page="page-schedule">Schedule</button>
+  <button data-page="page-synaxarion">Synaxarion</button>
+  <button data-page="page-prayers">Prayers</button>
+</nav>
+
+<script src="audio-data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
