@@ -7,6 +7,9 @@ on:
       - 'README.md'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-ipa:
     runs-on: macos-latest
@@ -178,16 +181,22 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             archive
 
-      - name: Package into unsigned IPA
+      - name: Package and verify unsigned IPA
         run: |
+          rm -rf Payload Coptic-App.ipa
           mkdir -p Payload
           cp -r ios/App/build/App.xcarchive/Products/Applications/*.app Payload/
-          zip -r Coptic-App.ipa Payload
+          zip -ry Coptic-App.ipa Payload
+          unzip -t Coptic-App.ipa
 
-      - name: Upload IPA Artifact
-        uses: actions/upload-artifact@v4
+      - name: Publish IPA to GitHub Releases
+        uses: softprops/action-gh-release@v2
         with:
-          name: Coptic-App-IPA
-          path: Coptic-App.ipa
+          tag_name: latest-build
+          name: Latest Coptic App IPA
+          files: Coptic-App.ipa
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
 
 
