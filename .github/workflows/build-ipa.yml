@@ -5,6 +5,7 @@ on:
     branches: [ main ]
     paths-ignore:
       - 'README.md'
+      - 'audio/**'
   workflow_dispatch:
 
 permissions:
@@ -23,16 +24,53 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Prepare web files, assets, and Capacitor
+      - name: Prepare web files, audio, icon, and Capacitor
         run: |
-          mkdir -p www assets
+          mkdir -p www
           cp *.html *.css *.js www/ 2>/dev/null || true
-          if [ -f icon.png ]; then cp icon.png assets/icon.png; fi
+          if [ -d audio ]; then cp -r audio www/; fi
           npm init -y
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/ios@6 @capacitor/assets
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/ios@6
           npx cap init "Coptic App" "com.coptic.app" --web-dir=www
           npx cap add ios
-          if [ -f assets/icon.png ]; then npx capacitor-assets generate --ios; fi
+
+          ICON_SRC=""
+          for f in icon.png icon.PNG Icon.png Icon.PNG icon.jpg icon.JPG Icon.jpg Icon.JPG icon.jpeg icon.JPEG; do
+            if [ -f "$f" ]; then ICON_SRC="$f"; break; fi
+          done
+
+          if [ -n "$ICON_SRC" ]; then
+            ICON_DIR="ios/App/App/Assets.xcassets/AppIcon.appiconset"
+            sips -s format png "$ICON_SRC" --out /tmp/base_icon.png
+            for size in 20 29 40 58 60 76 80 87 120 152 167 180 1024; do
+              sips -z $size $size /tmp/base_icon.png --out "$ICON_DIR/icon-${size}.png"
+            done
+            cat << 'EOF' > "$ICON_DIR/Contents.json"
+          {
+            "images": [
+              { "size": "20x20", "idiom": "iphone", "filename": "icon-40.png", "scale": "2x" },
+              { "size": "20x20", "idiom": "iphone", "filename": "icon-60.png", "scale": "3x" },
+              { "size": "29x29", "idiom": "iphone", "filename": "icon-58.png", "scale": "2x" },
+              { "size": "29x29", "idiom": "iphone", "filename": "icon-87.png", "scale": "3x" },
+              { "size": "40x40", "idiom": "iphone", "filename": "icon-80.png", "scale": "2x" },
+              { "size": "40x40", "idiom": "iphone", "filename": "icon-120.png", "scale": "3x" },
+              { "size": "60x60", "idiom": "iphone", "filename": "icon-120.png", "scale": "2x" },
+              { "size": "60x60", "idiom": "iphone", "filename": "icon-180.png", "scale": "3x" },
+              { "size": "20x20", "idiom": "ipad", "filename": "icon-20.png", "scale": "1x" },
+              { "size": "20x20", "idiom": "ipad", "filename": "icon-40.png", "scale": "2x" },
+              { "size": "29x29", "idiom": "ipad", "filename": "icon-29.png", "scale": "1x" },
+              { "size": "29x29", "idiom": "ipad", "filename": "icon-58.png", "scale": "2x" },
+              { "size": "40x40", "idiom": "ipad", "filename": "icon-40.png", "scale": "1x" },
+              { "size": "40x40", "idiom": "ipad", "filename": "icon-80.png", "scale": "2x" },
+              { "size": "76x76", "idiom": "ipad", "filename": "icon-76.png", "scale": "1x" },
+              { "size": "76x76", "idiom": "ipad", "filename": "icon-152.png", "scale": "2x" },
+              { "size": "83.5x83.5", "idiom": "ipad", "filename": "icon-167.png", "scale": "2x" },
+              { "size": "1024x1024", "idiom": "ios-marketing", "filename": "icon-1024.png", "scale": "1x" }
+            ],
+            "info": { "version": 1, "author": "xcode" }
+          }
+          EOF
+          fi
 
       - name: Add Liquid Glass Coptic Widget Extension
         run: |
@@ -185,18 +223,7 @@ jobs:
         run: |
           rm -rf Payload Coptic-App.ipa
           mkdir -p Payload
-          cp -r ios/App/build/App.xcarchive/Products/Applications/*.app Payload/
-          zip -ry Coptic-App.ipa Payload
-          unzip -t Coptic-App.ipa
 
-      - name: Publish IPA to GitHub Releases
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: latest-build
-          name: Latest Coptic App IPA
-          files: Coptic-App.ipa
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
 
 
